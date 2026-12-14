@@ -15,21 +15,15 @@ python3.12 -m venv .venv
 
 Omit `--replicates 2` from both commands to run all 500 replicates. Each replicate evaluates 1,000 independent test individuals. The main analysis crosses trial size (200 or 500), missingness (30% or 60%), and text informativeness (strong, moderate, or none). Each run writes replicate-level results and a summary to `output/simulation/<study>/`. The main and random-forest runs also produce coverage and length figures for both algorithms.
 
-| Study | Preparation | Run from the repository root |
-| --- | --- | --- |
-| Random-forest sensitivity | Use the same synthetic MiniLM embeddings as the main analysis. | `.venv/bin/python simulation/run.py forest --workers 4` |
-| Brighten semi-synthetic study | Place the prepared Brighten file listed below in `data/`, then run `.venv/bin/python encode.py brighten`. | `.venv/bin/python simulation/run.py brighten --workers 4` |
-| Supplementary simulations | Prepare synthetic MiniLM embeddings and the Apple embeddings below. | `.venv/bin/python simulation/run.py supplement --workers 4` |
-
-The supplementary simulations cover nuisance models, arm-specific missingness, MNAR shifts, text representations, and small samples. To prepare the alternative text representation on macOS with Swift and Apple's English sentence embedding installed, run
-
-```sh
-mkdir -p cache
-swiftc simulation/apple_sentence.swift -o cache/apple_sentence
-.venv/bin/python encode.py synthetic --apple-binary cache/apple_sentence
-```
+The supplementary simulations cover nuisance models, arm-specific missingness, MNAR shifts, text representations, and small samples. 
 
 ## Run the trial applications
+
+**Data Availability**
+
+The three datasets used in our analyses are available from the following sources. The Brighten Study data can be accessed through Synapse upon user certification, submission of an intended data use statement, and acceptance of the data use conditions. The Continuous Glucose Monitoring (CGM) data can be accessed through the Aleppo (2017) entry in the Awesome-CGM GitHub repository maintained by Irina Gaynanova’s research group at the University of Michigan. The Mobile Phone Reminders trial data are publicly available through the Dryad Digital Repository.
+
+**Implementation**
 
 Create a local `data/` directory containing the prepared files, with one row per participant. The R analysis reads the cached GPT and Gemini predictions from these files. Prompt templates are in `applications/prompts/`.
 
@@ -49,7 +43,3 @@ Rscript -e 'install.packages(c("ranger", "ggplot2", "ragg"), repos="https://clou
 Rscript applications/run.R
 Rscript applications/performance.R
 ```
-
-The forest analysis writes Table 2 (`table2.csv`), the Brighten MNAR sensitivity analysis (`table7.csv`), and the prediction-performance figure to `output/applications/forest/`. Table 2 gives factual coverage by treatment arm and mean ITE prediction-set lengths. Brighten factual coverage and Algorithm 1 lengths use respondents. Algorithm 2 lengths use all participants. Brighten intervals are intersected with the feasible ITE range before measuring length.
-
-Each test participant is excluded from fitting, nuisance-model selection, and calibration. The default run uses one random partition and one worker. For the linear-model sensitivity analysis with three random partitions, run `Rscript applications/run.R linear 1 3`. Tables 2 and 7 use the first partition.

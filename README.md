@@ -1,31 +1,27 @@
 # Conformal causal inference with text covariates
 
-Analysis code for *Leveraging text covariates to sharpen conformal causal inference in randomized trials with missing outcomes*.
+Code for *Leveraging text covariates to sharpen conformal causal inference in randomized trials with missing outcomes*. Algorithm 1 predicts an individual treatment effect given the factual outcome. Algorithm 2 uses baseline information. Both target 90% marginal coverage.
 
-Algorithm 1 constructs an individual treatment effect (ITE) prediction set given a factual outcome. Algorithm 2 constructs a set using baseline information. Both target 90% marginal coverage.
+## Run the simulations
 
-## Main simulation
-
-Run the commands from the repository root. The synthetic simulation generates its own trials and text from the phrase lists in `simulation/phrases/`. It uses Python 3.12 and the MiniLM sentence encoder. The first encoding run downloads the specified model revision. A local model snapshot can also be supplied with `--model PATH`.
+Run these commands from the repository root. The main simulation generates its trial participants, outcomes, and text from the included phrase lists. The first encoding run downloads the MiniLM model. To use a local copy, pass `--model PATH` to the encoder.
 
 ```sh
 python3.12 -m venv .venv
 .venv/bin/python -m pip install -r requirements.txt
-.venv/bin/python encode.py synthetic
-.venv/bin/python simulation/run.py main --workers 4
+.venv/bin/python encode.py synthetic --replicates 2
+.venv/bin/python simulation/run.py main --replicates 2 --workers 2
 ```
 
-The main analysis crosses trial sizes of 200 and 500, outcome missingness of 30% and 60%, and three levels of text informativeness. Each setting uses 500 trial replicates and 1,000 independent test individuals per replicate. For a short run, pass `--replicates 2` to both commands. The output in `output/simulation/main/` contains coverage and length figures for both algorithms, replicate-level metrics, and a summary by scenario and method. Coverage is a proportion. Normalized length is the median of the replicate-specific median lengths divided by the population standard deviation of the factual outcome.
+Omit `--replicates 2` from both commands to run all 500 replicates. Each replicate evaluates 1,000 independent test individuals. The main analysis crosses trial size (200 or 500), missingness (30% or 60%), and text informativeness (strong, moderate, or none). Each run writes replicate-level results and a summary to `output/simulation/<study>/`. The main and random-forest runs also produce coverage and length figures for both algorithms.
 
-### Additional simulations
-
-| Analysis | Preparation | Command |
+| Study | Preparation | Run from the repository root |
 | --- | --- | --- |
-| Random-forest sensitivity | Reuse the synthetic MiniLM embeddings | `.venv/bin/python simulation/run.py forest --workers 4` |
-| Brighten semi-synthetic study | Place the Brighten file listed below in `data/` and run `.venv/bin/python encode.py brighten` | `.venv/bin/python simulation/run.py brighten --workers 4` |
-| Supplementary simulations | Prepare both synthetic encoders as shown below | `.venv/bin/python simulation/run.py supplement --workers 4` |
+| Random-forest sensitivity | Use the same synthetic MiniLM embeddings as the main analysis. | `.venv/bin/python simulation/run.py forest --workers 4` |
+| Brighten semi-synthetic study | Place the prepared Brighten file listed below in `data/`, then run `.venv/bin/python encode.py brighten`. | `.venv/bin/python simulation/run.py brighten --workers 4` |
+| Supplementary simulations | Prepare synthetic MiniLM embeddings and the Apple embeddings below. | `.venv/bin/python simulation/run.py supplement --workers 4` |
 
-The supplementary simulations cover nuisance-model specification, arm-specific missingness, MNAR location shifts, text representations, and small-sample calibration. The alternative encoder uses Apple's English sentence embedding, revision 1. On macOS with Swift and the English embedding installed, run the following after preparing the synthetic MiniLM embeddings.
+The supplementary simulations cover nuisance models, arm-specific missingness, MNAR shifts, text representations, and small samples. To prepare the alternative text representation on macOS with Swift and Apple's English sentence embedding installed, run
 
 ```sh
 mkdir -p cache
@@ -33,19 +29,17 @@ swiftc simulation/apple_sentence.swift -o cache/apple_sentence
 .venv/bin/python encode.py synthetic --apple-binary cache/apple_sentence
 ```
 
-## Trial applications
+## Run the trial applications
 
-Place the prepared trial files in a local `data/` directory. Each file has one row per participant and includes the three cached zero-shot predictions per treatment arm and provider used in that study.
+Create a local `data/` directory containing the prepared files, with one row per participant. The R analysis reads the cached GPT and Gemini predictions from these files. Prompt templates are in `applications/prompts/`.
 
-| File | Outcome | Text used for embeddings |
+| File | Outcome | Inputs for text-based models |
 | --- | --- | --- |
-| `Brighten data.csv` | Follow-up PHQ-9 severity category, scored 1–5 | Reason for downloading the app |
-| `mobile_phone_reminders_full.csv` | Six-month change in adherence | Structured covariates and cached zero-shot predictions only |
-| `CGM_full.csv` | Time in range at 26 weeks | Baseline conditions and medications, encoded separately |
+| `Brighten data.csv` | Follow-up PHQ-9 severity (1–5) | Reason for downloading the app, three observation predictions per provider, and three severity predictions per arm and provider for each participant |
+| `mobile_phone_reminders_full.csv` | Six-month change in adherence | Three adherence predictions per arm and provider and their stored mean |
+| `CGM_full.csv` | Time in range at 26 weeks | Baseline conditions and medications, encoded separately, plus three outcome predictions per arm and provider and their stored mean |
 
-The Brighten file also supplies three observation predictions per provider and complete arm-specific GPT and Gemini severity predictions for all participants. The analysis reads these columns directly. The available prompt templates are in `applications/prompts/`.
-
-Prepare the application embeddings using Python 3.14 and the application dependencies. The R analysis uses R 4.6 and `ranger` 0.18.0. The performance figure also uses `ggplot2` and `ragg`.
+The application encoder uses Python 3.14. The analysis uses R 4.6 and `ranger` 0.18.0. From the repository root, run
 
 ```sh
 python3.14 -m venv .venv-app
@@ -56,8 +50,6 @@ Rscript applications/run.R
 Rscript applications/performance.R
 ```
 
-The forest analysis writes Table 2 (`table2.csv`), the Brighten MNAR sensitivity analysis (`table7.csv`), and the held-out prediction-error summaries to `output/applications/forest/`. Table 2 reports arm-specific factual coverage in percent and mean ITE set lengths. In Brighten, factual coverage and Algorithm 1 lengths are evaluated among respondents. Algorithm 2 lengths use all participants. Brighten lengths account for the feasible severity range.
+The forest analysis writes Table 2 (`table2.csv`), the Brighten MNAR sensitivity analysis (`table7.csv`), and the prediction-performance figure to `output/applications/forest/`. Table 2 gives factual coverage by treatment arm and mean ITE prediction-set lengths. Brighten factual coverage and Algorithm 1 lengths use respondents. Algorithm 2 lengths use all participants. Brighten intervals are intersected with the feasible ITE range before measuring length.
 
-Each test participant is excluded from fitting, model selection, and calibration. The analysis uses 24 groups to share model fits. Preprocessing and Brighten's threefold nuisance-model selection use the corresponding training partition. The fitted observation-probability floor is 0.10. The conformal quantile includes the test-point mass at infinity.
-
-The R runner accepts the learner, number of workers, and number of random partitions, in that order. For example, `Rscript applications/run.R linear 1 3` runs the linear-model sensitivity analysis with three partitions. Tables 2 and 7 use the first partition. The default forest command uses one worker and the first partition.
+Each test participant is excluded from fitting, nuisance-model selection, and calibration. The default run uses one random partition and one worker. For the linear-model sensitivity analysis with three random partitions, run `Rscript applications/run.R linear 1 3`. Tables 2 and 7 use the first partition.

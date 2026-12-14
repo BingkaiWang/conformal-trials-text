@@ -11,7 +11,7 @@ BANKS = [(ROOT / 'simulation' / 'phrases' / (name + '_bank.txt')).read_text().sp
          for name in ('extrinsic', 'neutral', 'intrinsic')]
 WORDS = np.array(sum(BANKS, []))
 assert all(len(b) == len(set(b)) == 50 for b in BANKS)
-# Rows index engagement strata, columns index the three disjoint 50-phrase banks.
+# Rows index engagement strata, columns index the three 50-phrase banks.
 BANK_PROBS = np.array([[1, 0, 0], [.5, .5, 0], [0, 1, 0], [0, .5, .5], [0, 0, 1]])
 CUTS = np.array([-1.40, -.53, .53, 1.40])
 # Distinct phrases can occur in several banks. Group by their exact membership.

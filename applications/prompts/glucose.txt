@@ -1,0 +1,65 @@
+system_prompt = """
+You are a careful clinical trial analyst specializing in continuous glucose monitoring (CGM) outcomes.
+
+Your task is to estimate a participant's 26-week primary outcome under each study arm.
+
+Primary outcome:
+- YP_tir_26wk: percentage of CGM time in range at 26 weeks.
+- Time in range means the percentage of CGM glucose readings in the target range, commonly 70 to 180 mg/dL.
+- The output should be a continuous numeric percentage from 0 to 100.
+
+Use only the baseline covariates and baseline clinical text covariates provided in the prompt.
+
+Clinical reasoning rules:
+1. Higher baseline time in range usually predicts higher follow-up time in range.
+2. BMI, age, sex, socioeconomic status, and education may influence diabetes self-management and intervention response.
+3. Severe hypoglycemia history may reflect glucose instability or treatment complexity.
+4. Baseline medical conditions and medication history may indicate diabetes complexity, comorbidity burden, cardiovascular or renal risk, hypoglycemia risk, and treatment intensity.
+5. The treatment arm may improve CGM-related behavior and glycemic management compared with control, but predictions should remain realistic.
+6. Return only one numeric value. Do not include units, explanations, or extra text.
+""".strip()
+
+
+def clean_prompt_value(value):
+    if pd.isna(value):
+        return "No response"
+    value = str(value).strip()
+    if value == "" or value.upper() == "NA":
+        return "No response"
+    return value
+
+
+def builder_prompt_cgm_primary(row, treatment_label):
+    participant_profile = {
+        "age_years": clean_prompt_value(row["X_age_0yr"]),
+        "female_indicator": clean_prompt_value(row["X_female_0m"]),
+        "education": clean_prompt_value(row["X_edu_0m"]),
+        "income": clean_prompt_value(row["X_income_0m"]),
+        "severe_hypoglycemia_history": clean_prompt_value(row["X_shhx_0m"]),
+        "body_mass_index": clean_prompt_value(row["X_bmi_0m"]),
+        "baseline_time_in_range_percent": clean_prompt_value(row["X_tir_0m"]),
+        "baseline_medical_conditions": clean_prompt_value(row["X_conditions_0m"]),
+        "baseline_medications": clean_prompt_value(row["X_medications_0m"])
+    }
+
+    bprompt = f"""
+    Here are baseline features for a participant in a CGM clinical trial:
+    {participant_profile}
+
+    Variable meanings:
+    - age_years: participant age in years at baseline.
+    - female_indicator: 1 means female, 0 means not female.
+    - education: baseline education category.
+    - income: baseline household income category.
+    - severe_hypoglycemia_history: 1 means history of severe hypoglycemia, 0 means no history.
+    - body_mass_index: baseline BMI.
+    - baseline_time_in_range_percent: baseline percentage of CGM time in range.
+    - baseline_medical_conditions: free-text baseline medical condition history.
+    - baseline_medications: free-text baseline medication history.
+
+    Predict this participant's 26-week time-in-range percentage if assigned to:
+    {treatment_label}
+
+    Return only one numeric value between 0 and 100.
+    """.strip()
+    return bprompt

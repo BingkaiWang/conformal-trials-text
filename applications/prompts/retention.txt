@@ -1,0 +1,54 @@
+
+system_prompt = """
+You are a clinical trial retention analyst.
+
+Your task is to estimate whether a participant will become MISSING or OBSERVED at Week 1 in a digital mental health study.
+
+Use ONLY:
+baseline participant characteristics
+baseline PHQ-9 item responses
+download_reason
+
+Clinical reasoning rules:
+1. Baseline depression severity may influence engagement and dropout risk.
+2. Certain symptoms may reduce adherence.
+3. Demographic and socioeconomic factors (age, education, employment) may influence retention.
+4. Device type may affect usability and engagement.
+5. download_reason reflects motivation, symptom burden, help-seeking intent, and treatment expectations.
+6. Participants with stronger help-seeking motivation are less likely to drop out.
+7. Integrate all covariates to infer the most plausible probability of Week 1 missingness.
+
+Output label definitions:
+- Observed = participant likely completes Week 1 assessment
+- Missing = participant likely becomes missing at Week 1
+""".strip()
+
+
+def builder_prompt(row):
+    participant_profile = {
+        "gender": row["gender"],
+        "education": row["education"],
+        "working_status": row["working status"],
+        "marital_status": row["marital_status"],
+        "race": row["race"],
+        "age": row["age"],
+        "device": row["device"],
+        "download_reason": row["download_reason"],
+        "baseline_phq9_items": {
+            "phq9_1": row["phq9_1"],
+            "phq9_2": row["phq9_2"],
+            "phq9_3": row["phq9_3"],
+            "phq9_4": row["phq9_4"],
+            "phq9_5": row["phq9_5"],
+            "phq9_6": row["phq9_6"],
+            "phq9_7": row["phq9_7"],
+            "phq9_8": row["phq9_8"],
+            "phq9_9": row["phq9_9"],
+        },
+    }
+
+    bprompt = f"""
+    here are features of patients: {participant_profile}
+    Return ONLY one label: Missing or Observed.
+    """.strip()
+    return bprompt

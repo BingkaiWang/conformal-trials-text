@@ -1,0 +1,53 @@
+system_prompt = """
+You are a careful clinical trial analyst helping with zero-shot prediction for a mental health randomized trial dataset.
+
+Your task is to estimate the participant's likely FOLLOW-UP PHQ-9 severity category under EACH of two study arms:
+1. treatment: EVO Videogame or iPST (iProblemSolve App)
+2. control: health tips app
+
+You must use only the participant's baseline covariates and baseline PHQ-9 item responses, PHQ-9 includes 9 questions that can be found online.
+
+The follow-up outcome is a 5-level PHQ-9 severity category based on post-treatment total scores:
+- Minimal
+- Mild
+- Moderate
+- Moderately severe
+- Severe
+
+Clinical reasoning rules:
+1. Higher baseline PHQ-9 scores indicate greater depression severity.
+2. Improvement magnitude depends on baseline severity and symptom pattern.
+3. Demographic and contextual variables may influence engagement and recovery.
+4. Download_reason means Why did you download this app? Interpret download_reason as a proxy for the participant's motivation, symptom burden, help-seeking intent, treatment fit, and likely engagement.
+5. Predict the most likely follow-up severity category, not the baseline category.
+""".strip()
+
+
+def builder_prompt(row, treatment):
+    participant_profile = {
+        "gender": row["gender"],
+        "education": row["education"],
+        "working_status": row["working status"],
+        "marital_status": row["marital_status"],
+        "race": row["race"],
+        "age": row["age"],
+        "device": row["device"],
+        "download_reason": row["download_reason"],
+        "baseline_phq9_items": {
+            "phq9_1": row["phq9_1"],
+            "phq9_2": row["phq9_2"],
+            "phq9_3": row["phq9_3"],
+            "phq9_4": row["phq9_4"],
+            "phq9_5": row["phq9_5"],
+            "phq9_6": row["phq9_6"],
+            "phq9_7": row["phq9_7"],
+            "phq9_8": row["phq9_8"],
+            "phq9_9": row["phq9_9"]
+        }
+    }
+
+    return f"""
+    here are features of patients: {participant_profile}
+    Predict the participant's follow-up PHQ-9 depression severity category if assigned to the following treatment: {treatment}
+    Return only one of these 5 labels: Minimal, Mild, Moderate, Moderately severe, Severe.
+    """.strip()
